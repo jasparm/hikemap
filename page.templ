@@ -1,0 +1,46 @@
+package main
+
+templ page() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>hikemap</title>
+			<link rel="stylesheet" href="/static/vendor/maplibre-gl.css"/>
+			<link rel="stylesheet" href="/static/app.css"/>
+			<script type="module" src="/static/app.js"></script>
+		</head>
+		<body>
+			@templ.JSONScript("layers", layers)
+			<div id="main">
+			<div id="map"></div>
+			<aside id="panel">
+				<label>Map <select id="layer"></select></label>
+				<label>Route <select id="routes"></select></label>
+				<input id="name" placeholder="Route name" aria-label="Route name"/>
+				<div class="row">
+					<button id="new">New</button>
+					<button id="delete">Delete</button>
+					<button id="undo">Undo point</button>
+				</div>
+				<div class="row">
+					<button id="export">Export GPX</button>
+					<label class="button">Import GPX <input id="import" type="file" accept=".gpx" hidden/></label>
+				</div>
+				<label class="check"><input id="snap" type="checkbox" checked/> Snap to trails</label>
+				<label class="check"><input id="restricted" type="checkbox"/> Allow private / closed tracks</label>
+				<fieldset id="kinds"><legend>Show</legend></fieldset>
+				<p id="stats"></p>
+				<ol id="days"></ol>
+				<p id="status" role="status"></p>
+				<p class="hint">Click map to add a point; click a campsite to add it as an overnight stop. Click a point to toggle overnight stop, drag to move, right-click to remove.</p>
+			</aside>
+			</div>
+			<details id="elevation" open hidden>
+				<summary>Elevation</summary>
+				<svg id="profile" role="img" aria-label="Elevation along the route"></svg>
+			</details>
+		</body>
+	</html>
+}
