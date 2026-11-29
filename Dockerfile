@@ -9,5 +9,5 @@ FROM scratch
 # The server calls HTTPS providers (map tiles, Overpass), so it needs CA certificates.
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=build /hikemap /hikemap
-EXPOSE 8004
+EXPOSE 8005
 ENTRYPOINT ["/hikemap"]

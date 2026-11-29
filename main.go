@@ -141,8 +141,8 @@ func main() {
 	go refresh("sa trails", 24*time.Hour, &saTrails, fetchSATrails)
 	go evictTiles(tileCacheDir)
 
-	log.Println("listening on :8004, brouter at", brouterURL)
-	log.Fatal(http.ListenAndServe(":8004", mux))
+	log.Println("listening on :8005, brouter at", brouterURL)
+	log.Fatal(http.ListenAndServe(":8005", mux))
 }
 
 // parsePoint parses "lon,lat" and rejects anything outside valid ranges.
