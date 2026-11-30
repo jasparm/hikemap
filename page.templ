@@ -1,6 +1,6 @@
 package main
 
-templ page() {
+templ page(version string) {
 	<!DOCTYPE html>
 	<html lang="en">
 		<head>
@@ -8,8 +8,8 @@ templ page() {
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
 			<title>hikemap</title>
 			<link rel="stylesheet" href="/static/vendor/maplibre-gl.css"/>
-			<link rel="stylesheet" href="/static/app.css"/>
-			<script type="module" src="/static/app.js"></script>
+			<link rel="stylesheet" href={ "/static/app.css?v=" + version }/>
+			<script type="module" src={ "/static/app.js?v=" + version }></script>
 		</head>
 		<body>
 			@templ.JSONScript("layers", layers)

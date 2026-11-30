@@ -14,11 +14,17 @@ services:
     restart: unless-stopped
 
   brouter:
-    # v1.7.8 is the newest tag published to ghcr.io (upstream source is at v1.7.10).
-    image: ghcr.io/abrensch/brouter:v1.7.8
+    # Built from the release zip: the newest image on ghcr.io (v1.7.8) cannot read current segment files.
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM eclipse-temurin:25-jre-alpine
+        ADD --checksum=sha256:023fec3ba997758e8cd7ab9e1bae52e962af3f00b57683e3de86b84ffad01532 https://github.com/abrensch/brouter/releases/download/v1.7.10/brouter-1.7.10.zip /brouter.zip
+        RUN unzip -q /brouter.zip -d / && rm /brouter.zip && mkdir /customprofiles
+        CMD ["java", "-DmaxRunningTime=300", "-cp", "/brouter-1.7.10/brouter-1.7.10-all.jar", "btools.server.RouteServer", "/segments4", "/brouter-1.7.10/profiles2", "/customprofiles", "17777", "2"]
     volumes:
       # Routing data; fill with ./download-segments.sh before first start.
       - ./segments4:/segments4:ro
       # Extra routing profile used by "Allow private / closed tracks".
-      - ./hiking-open.brf:/profiles2/hiking-open.brf:ro
+      - ./hiking-open.brf:/brouter-1.7.10/profiles2/hiking-open.brf:ro
     restart: unless-stopped

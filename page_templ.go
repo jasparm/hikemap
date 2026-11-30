@@ -9,7 +9,7 @@ package main
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-func page() templ.Component {
+func page(version string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -26,7 +26,33 @@ func page() templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>hikemap</title><link rel=\"stylesheet\" href=\"/static/vendor/maplibre-gl.css\"><link rel=\"stylesheet\" href=\"/static/app.css\"><script type=\"module\" src=\"/static/app.js\"></script></head><body>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>hikemap</title><link rel=\"stylesheet\" href=\"/static/vendor/maplibre-gl.css\"><link rel=\"stylesheet\" href=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var2 string
+		templ_7745c5c3_Var2, templ_7745c5c3_Err = templruntime.NewAttributeExpression("/static/app.css?v=" + version).ResolveURL(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `page.templ`, Line: 11, Col: 63}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var2)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "\"><script type=\"module\" src=\"")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		var templ_7745c5c3_Var3 string
+		templ_7745c5c3_Var3, templ_7745c5c3_Err = templruntime.NewAttributeExpression("/static/app.js?v=" + version).ResolveURL(ctx)
+		if templ_7745c5c3_Err != nil {
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `page.templ`, Line: 12, Col: 60}
+		}
+		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var3)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\"></script></head><body>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -34,7 +60,7 @@ func page() templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<div id=\"main\"><div id=\"map\"></div><aside id=\"panel\"><label>Map <select id=\"layer\"></select></label> <label>Route <select id=\"routes\"></select></label> <input id=\"name\" placeholder=\"Route name\" aria-label=\"Route name\"><div class=\"row\"><button id=\"new\">New</button> <button id=\"delete\">Delete</button> <button id=\"undo\">Undo point</button></div><div class=\"row\"><button id=\"export\">Export GPX</button> <label class=\"button\">Import GPX <input id=\"import\" type=\"file\" accept=\".gpx\" hidden></label></div><label>Add points to <select id=\"addto\"><option value=\"end\">End</option><option value=\"start\">Start</option><option value=\"middle\">Middle (nearest part of route)</option></select></label> <label class=\"check\"><input id=\"snap\" type=\"checkbox\" checked> Snap to trails</label> <label class=\"check\"><input id=\"restricted\" type=\"checkbox\"> Allow private / closed tracks</label><fieldset id=\"kinds\"><legend>Show</legend></fieldset><p id=\"stats\"></p><ol id=\"days\"></ol><p id=\"status\" role=\"status\"></p><p class=\"hint\">Click map to add a point; click a campsite to add it as an overnight stop. Click the route line to insert a point there. Drag across the elevation chart to zoom into a section; double-click it to reset. Click a point to toggle overnight stop, drag to move, right-click to remove.</p></aside></div><details id=\"elevation\" open hidden><summary>Elevation <span id=\"section\"></span> <button id=\"unzoom\" hidden>Reset zoom</button></summary> <svg id=\"profile\" role=\"img\" aria-label=\"Elevation along the route\"></svg></details></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<div id=\"main\"><div id=\"map\"></div><aside id=\"panel\"><label>Map <select id=\"layer\"></select></label> <label>Route <select id=\"routes\"></select></label> <input id=\"name\" placeholder=\"Route name\" aria-label=\"Route name\"><div class=\"row\"><button id=\"new\">New</button> <button id=\"delete\">Delete</button> <button id=\"undo\">Undo point</button></div><div class=\"row\"><button id=\"export\">Export GPX</button> <label class=\"button\">Import GPX <input id=\"import\" type=\"file\" accept=\".gpx\" hidden></label></div><label>Add points to <select id=\"addto\"><option value=\"end\">End</option><option value=\"start\">Start</option><option value=\"middle\">Middle (nearest part of route)</option></select></label> <label class=\"check\"><input id=\"snap\" type=\"checkbox\" checked> Snap to trails</label> <label class=\"check\"><input id=\"restricted\" type=\"checkbox\"> Allow private / closed tracks</label><fieldset id=\"kinds\"><legend>Show</legend></fieldset><p id=\"stats\"></p><ol id=\"days\"></ol><p id=\"status\" role=\"status\"></p><p class=\"hint\">Click map to add a point; click a campsite to add it as an overnight stop. Click the route line to insert a point there. Drag across the elevation chart to zoom into a section; double-click it to reset. Click a point to toggle overnight stop, drag to move, right-click to remove.</p></aside></div><details id=\"elevation\" open hidden><summary>Elevation <span id=\"section\"></span> <button id=\"unzoom\" hidden>Reset zoom</button></summary> <svg id=\"profile\" role=\"img\" aria-label=\"Elevation along the route\"></svg></details></body></html>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -131,7 +131,9 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
-	mux.Handle("GET /{$}", templ.Handler(page()))
+	// Changes on every restart so browsers and proxies refetch app.js and app.css after a deploy.
+	version := strconv.FormatInt(time.Now().Unix(), 36)
+	mux.Handle("GET /{$}", templ.Handler(page(version)))
 	mux.Handle("GET /static/", http.FileServerFS(staticFiles))
 	mux.HandleFunc("GET /api/route", routeHandler(brouterURL))
 	mux.HandleFunc("GET /api/camps", campsHandler)
