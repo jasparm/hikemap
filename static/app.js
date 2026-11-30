@@ -248,6 +248,12 @@ for (const { id, attribution } of VECTOR_TRACKS) {
 	style.sources[id] = { type: 'geojson', data: noFeatures, attribution };
 	style.layers.push({ id, type: 'line', source: id, paint: { 'line-color': OFFICIAL_COLOUR, 'line-width': 2 } });
 }
+style.sources.section = { type: 'geojson', data: noFeatures };
+style.layers.push({
+	id: 'section', type: 'line', source: 'section',
+	layout: { 'line-cap': 'round', 'line-join': 'round' },
+	paint: { 'line-color': '#ffeb3b', 'line-width': 12, 'line-opacity': 0.8 },
+});
 style.sources.route = { type: 'geojson', data: noFeatures };
 style.layers.push({
 	id: 'route', type: 'line', source: 'route',
@@ -279,6 +285,10 @@ map.addControl(new ScaleControl(), 'bottom-left');
 
 // Scales of the chart currently drawn, used by the hover handlers; null when nothing is drawn.
 let chart = null;
+// Section of the walk the chart is zoomed to, as [from, to] metres along it; null shows the whole walk.
+let zoom = null;
+// Where a drag across the chart started, in metres along the walk; null when not dragging.
+let dragFrom = null;
 const hoverDot = new Marker({ element: Object.assign(document.createElement('div'), { className: 'hover-dot' }) });
 
 // Round axis values (steps of 1, 2 or 5 times a power of ten) covering low..high, about count of them.
@@ -295,7 +305,17 @@ function drawChart({ distance, profile }, days) {
 	const svg = $('profile');
 	chart = null;
 	hoverDot.remove();
-	if (profile.length < 2 || !$('elevation').open) return;
+	const inside = ([metresAlong]) => !zoom || (metresAlong >= zoom[0] && metresAlong <= zoom[1]);
+	if (zoom && profile.filter(inside).length < 2) zoom = null;
+	profile = profile.filter(inside);
+	const [from, to] = zoom ?? [0, distance];
+	const drawn = profile.length > 1 && $('elevation').open;
+	$('unzoom').hidden = !zoom;
+	$('section').textContent = !zoom ? '' : `${(from / 1000).toFixed(1)}-${(to / 1000).toFixed(1)} km: `
+		+ describe({ distance: to - from, profile, ...climb(profile.map(([, ele]) => ele)) });
+	map.getSource('section').setData(!zoom || !drawn ? noFeatures
+		: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: profile.map(([, , lon, lat]) => [lon, lat]) } });
+	if (!drawn) return;
 
 	const width = svg.clientWidth, height = svg.clientHeight;
 	const left = 52, right = 16, top = 18, base = height - 22;
@@ -303,34 +323,73 @@ function drawChart({ distance, profile }, days) {
 	let low = Math.min(...elevations), high = Math.max(...elevations);
 	// Keep a nearly flat walk from being stretched into fake mountains.
 	if (high - low < 20) [low, high] = [(low + high) / 2 - 10, (low + high) / 2 + 10];
-	const x = (metresAlong) => left + metresAlong / distance * (width - left - right);
+	const x = (metresAlong) => left + (metresAlong - from) / (to - from) * (width - left - right);
 	const y = (elevation) => top + (high - elevation) / (high - low) * (base - top);
 
 	let travelled = 0;
 	const dayStarts = days.slice(0, -1).map((day) => travelled += measure(joinLegs(day.legs)).distance);
+	const shown = (metresAlong) => metresAlong > from && metresAlong < to;
 	const line = profile.map(([metresAlong, elevation]) => `${x(metresAlong).toFixed(1)},${y(elevation).toFixed(1)}`).join(' L');
 
 	svg.innerHTML = `
 		${niceTicks(low, high, 4).map((value) => `
 			<line class="grid" x1="${left}" x2="${width - right}" y1="${y(value)}" y2="${y(value)}"/>
 			<text class="tick" x="${left - 6}" y="${y(value) + 4}" text-anchor="end">${value} m</text>`).join('')}
-		${niceTicks(0, distance / 1000, Math.max(2, Math.floor(width / 110))).map((value) => `
+		${niceTicks(from / 1000, to / 1000, Math.max(2, Math.floor(width / 110))).map((value) => `
 			<text class="tick" x="${x(value * 1000)}" y="${height - 6}" text-anchor="middle">${value} km</text>`).join('')}
 		<path class="area" d="M${x(profile[0][0])},${base} L${line} L${x(profile.at(-1)[0])},${base} Z"/>
 		<path class="line" d="M${line}"/>
-		${dayStarts.map((metresAlong, i) => `
+		${dayStarts.map((metresAlong, i) => !shown(metresAlong) ? '' : `
 			<line class="day" x1="${x(metresAlong)}" x2="${x(metresAlong)}" y1="${top}" y2="${base}"/>
 			<text class="tick" x="${x(metresAlong) + 4}" y="${top - 5}">Day ${i + 2}</text>`).join('')}
+		<rect id="selection" y="${top}" height="${base - top}" style="display: none"/>
 		<g id="hover" style="display: none">
 			<line class="cross" y1="${top}" y2="${base}"/><circle class="dot" r="4.5"/><text class="tip" y="${top - 5}"/>
 		</g>`;
-	chart = { profile, distance, x, y, left, right: width - right };
+	chart = { profile, from, to, x, y, left, right: width - right };
 }
+
+// Metres along the walk under the pointer, clamped to the drawn section.
+function chartMetres(event) {
+	const fraction = (event.clientX - $('profile').getBoundingClientRect().left - chart.left) / (chart.right - chart.left);
+	return chart.from + Math.min(1, Math.max(0, fraction)) * (chart.to - chart.from);
+}
+
+$('profile').addEventListener('pointerdown', (event) => {
+	if (!chart) return;
+	dragFrom = chartMetres(event);
+	$('profile').setPointerCapture(event.pointerId);
+});
+
+$('profile').addEventListener('pointerup', (event) => {
+	if (dragFrom == null || !chart) return;
+	const range = [dragFrom, chartMetres(event)].sort((a, b) => a - b);
+	dragFrom = null;
+	// Ignore plain clicks and tiny drags.
+	if (chart.x(range[1]) - chart.x(range[0]) > 5) zoom = range;
+	redraw();
+});
+
+$('profile').addEventListener('pointercancel', () => { dragFrom = null; });
+
+function unzoom(event) {
+	// The button sits in the summary; do not let its click fold the banner.
+	event.preventDefault();
+	zoom = null;
+	redraw();
+}
+$('profile').addEventListener('dblclick', unzoom);
+$('unzoom').addEventListener('click', unzoom);
 
 $('profile').addEventListener('pointermove', (event) => {
 	if (!chart) return;
-	const fraction = (event.clientX - $('profile').getBoundingClientRect().left - chart.left) / (chart.right - chart.left);
-	const target = Math.min(1, Math.max(0, fraction)) * chart.distance;
+	const target = chartMetres(event);
+	if (dragFrom != null) {
+		const [start, end] = [chart.x(dragFrom), chart.x(target)].sort((a, b) => a - b);
+		$('selection').style.display = '';
+		$('selection').setAttribute('x', start);
+		$('selection').setAttribute('width', end - start);
+	}
 	const point = chart.profile.reduce((best, candidate) => (Math.abs(candidate[0] - target) < Math.abs(best[0] - target) ? candidate : best));
 	const [cross, dot, tip] = $('hover').children;
 	const px = chart.x(point[0]);
@@ -430,6 +489,7 @@ function changed() {
 
 function show(route) {
 	current = route;
+	zoom = null;
 	changed();
 	const track = trackOf(route);
 	if (track.length > 1) {
@@ -460,11 +520,30 @@ function makeLeg(from, to) {
 	return leg;
 }
 
-function addPoint(pos, extra = {}) {
+// Inserts a point so it becomes points[i], routing to its neighbours on either side.
+function addPoint(i, pos, extra = {}) {
 	const { points, legs } = current;
-	points.push({ pos, ...extra });
-	if (points.length > 1) legs.push(makeLeg(points.at(-2).pos, pos));
+	points.splice(i, 0, { pos, ...extra });
+	const before = i > 0 && makeLeg(points[i - 1].pos, pos);
+	const after = i < points.length - 1 && makeLeg(pos, points[i + 1].pos);
+	legs.splice(Math.max(0, i - 1), before && after ? 1 : 0, ...[before, after].filter(Boolean));
 	changed();
+}
+
+// Index of the leg whose path passes closest to a position.
+function nearestLeg([lon, lat]) {
+	const scale = Math.cos(lat * Math.PI / 180);
+	let best = 0, bestDistance = Infinity;
+	current.legs.forEach(({ coords }, i) => {
+		for (let j = 1; j < coords.length; j++) {
+			const ax = (coords[j - 1][0] - lon) * scale, ay = coords[j - 1][1] - lat;
+			const dx = (coords[j][0] - lon) * scale - ax, dy = coords[j][1] - lat - ay;
+			const along = Math.min(1, Math.max(0, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+			const distance = Math.hypot(ax + along * dx, ay + along * dy);
+			if (distance < bestDistance) [best, bestDistance] = [i, distance];
+		}
+	});
+	return best;
 }
 
 function removePoint(i) {
@@ -551,9 +630,15 @@ for (const kind of TOGGLES) {
 
 map.on('click', (event) => {
 	const [camp] = map.queryRenderedFeatures(event.point, { layers: ['camps'] });
-	if (camp) addPoint(camp.geometry.coordinates.map(round), { night: true, name: campName(camp) });
-	else addPoint([round(event.lngLat.lng), round(event.lngLat.lat)]);
+	const pos = camp ? camp.geometry.coordinates.map(round) : [round(event.lngLat.lng), round(event.lngLat.lat)];
+	const { x, y } = event.point;
+	const onRoute = map.queryRenderedFeatures([[x - 5, y - 5], [x + 5, y + 5]], { layers: ['route'] }).length;
+	const middle = current.legs.length && (onRoute || $('addto').value === 'middle');
+	const index = middle ? nearestLeg(pos) + 1 : $('addto').value === 'start' ? 0 : current.points.length;
+	addPoint(index, pos, camp ? { night: true, name: campName(camp) } : {});
 });
+map.on('mouseenter', 'route', () => { map.getCanvas().style.cursor = 'copy'; });
+map.on('mouseleave', 'route', () => { map.getCanvas().style.cursor = ''; });
 
 const popup = new Popup({ closeButton: false, offset: 14 });
 for (const layer of ['camps', 'toilets']) {
