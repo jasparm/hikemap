@@ -179,15 +179,29 @@ async function fillStraight(leg, from, to) {
 
 // --- GPX ---
 
+// Namespace of the hikemap elements stored in exported files.
+const GPX_NS = 'https://github.com/jasparm/hikemap';
+
+// One track per day and one segment per leg, overnight stops as waypoints for other apps,
+// and the editable points in extensions so an exported file imports back unchanged.
 function toGpx(route) {
 	const escape = (text) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-	const points = trackOf(route).map(([lon, lat, ele]) =>
-		`<trkpt lat="${lat}" lon="${lon}">${ele == null ? '' : `<ele>${ele}</ele>`}</trkpt>`).join('\n');
+	const name = escape(route.name || 'Untitled');
+	const days = daysOf(route);
+	const at = ([lon, lat]) => `lat="${lat}" lon="${lon}"`;
+	const segment = (leg) => `<trkseg>\n${leg.coords.map((coord) =>
+		`<trkpt ${at(coord)}>${coord[2] == null ? '' : `<ele>${coord[2]}</ele>`}</trkpt>`).join('\n')}\n</trkseg>`;
 	return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="hikemap" xmlns="http://www.topografix.com/GPX/1/1">
-<trk><name>${escape(route.name || 'Untitled')}</name><trkseg>
-${points}
-</trkseg></trk>
+<gpx version="1.1" creator="hikemap" xmlns="http://www.topografix.com/GPX/1/1" xmlns:hikemap="${GPX_NS}">
+<metadata><name>${name}</name></metadata>
+${route.points.filter((point) => point.night).map((point) =>
+		`<wpt ${at(point.pos)}><name>${escape(point.name || 'Overnight stop')}</name><sym>Campground</sym></wpt>`).join('\n')}
+${days.map((day, i) =>
+		`<trk><name>${name}${days.length > 1 ? ` - Day ${i + 1}` : ''}</name>\n${day.legs.map(segment).join('\n')}\n</trk>`).join('\n')}
+<extensions>
+${route.points.map((point) =>
+		`<hikemap:point ${at(point.pos)}${point.night ? ' night="1"' : ''}${point.name ? ` name="${escape(point.name)}"` : ''}/>`).join('\n')}
+</extensions>
 </gpx>
 `;
 }
@@ -195,22 +209,34 @@ ${points}
 function fromGpx(text, fallbackName) {
 	const doc = new DOMParser().parseFromString(text, 'application/xml');
 	if (doc.querySelector('parsererror')) throw new Error('not valid XML');
-	let nodes = [...doc.querySelectorAll('trkpt')];
-	if (!nodes.length) nodes = [...doc.querySelectorAll('rtept')];
-	const coords = nodes.map((node) => {
+	const read = (node) => {
 		const coord = [Number(node.getAttribute('lon')), Number(node.getAttribute('lat'))];
 		const ele = node.querySelector('ele');
 		if (ele) coord.push(Number(ele.textContent));
 		return coord;
-	});
-	const valid = ([lon, lat, ele = 0]) => Math.abs(lon) <= 180 && Math.abs(lat) <= 90 && Number.isFinite(ele);
-	if (coords.length < 2 || !coords.every(valid)) throw new Error('no usable track points');
-	return {
-		...newRoute(),
-		name: doc.querySelector('trk > name, rte > name')?.textContent || fallbackName,
-		points: [{ pos: coords[0].slice(0, 2) }, { pos: coords.at(-1).slice(0, 2) }],
-		legs: [{ coords }],
 	};
+	const valid = ([lon, lat, ele = 0]) => Math.abs(lon) <= 180 && Math.abs(lat) <= 90 && Number.isFinite(ele);
+	const name = doc.querySelector('metadata > name, trk > name, rte > name')?.textContent || fallbackName;
+
+	// A file exported by hikemap: rebuild the points and one leg per segment.
+	const saved = [...doc.getElementsByTagNameNS(GPX_NS, 'point')];
+	const segments = [...doc.querySelectorAll('trkseg')].map((node) => [...node.querySelectorAll('trkpt')].map(read));
+	if (saved.length && saved.length === segments.length + 1 && saved.every((node) => valid(read(node)))
+		&& segments.every((coords) => coords.length > 1 && coords.every(valid))) {
+		const points = saved.map((node) => ({
+			pos: read(node),
+			...(node.getAttribute('night') && { night: true }),
+			...(node.getAttribute('name') && { name: node.getAttribute('name') }),
+		}));
+		return { ...newRoute(), name, points, legs: segments.map((coords) => ({ coords })) };
+	}
+
+	// Any other file: the whole track becomes one fixed leg.
+	let nodes = [...doc.querySelectorAll('trkpt')];
+	if (!nodes.length) nodes = [...doc.querySelectorAll('rtept')];
+	const coords = nodes.map(read);
+	if (coords.length < 2 || !coords.every(valid)) throw new Error('no usable track points');
+	return { ...newRoute(), name, points: [{ pos: coords[0].slice(0, 2) }, { pos: coords.at(-1).slice(0, 2) }], legs: [{ coords }] };
 }
 
 // --- map ---
